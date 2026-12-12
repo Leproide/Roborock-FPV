@@ -1,4 +1,4 @@
-param([switch]$Repair)
+﻿param([switch]$Repair)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -87,7 +87,7 @@ try {
             Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $archive
             if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $sha) { throw 'go2rtc archive SHA-256 mismatch.' }
             Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $temp 'extract')
-            $exe = @(Get-ChildItem -LiteralPath (Join-Path $temp 'extract') -Recurse -File -Filter 'go2rtc.exe')
+            $exe = @(Get-ChildItem -LiteralPath (Join-Path $temp 'extract') -Recurse -File -Filter 'go2rtc*.exe')
             if ($exe.Count -ne 1) { throw 'Expected go2rtc.exe missing from archive.' }
             Copy-Item -LiteralPath $exe[0].FullName -Destination $Go -Force
             (Get-FileHash -LiteralPath $Go -Algorithm SHA256).Hash | Set-Content -LiteralPath $receipt -Encoding ASCII
@@ -103,3 +103,4 @@ try {
     Write-Host 'Close FPV and go2rtc, check your Internet connection, then run Start.bat and select option 16.'
     exit 1
 }
+
