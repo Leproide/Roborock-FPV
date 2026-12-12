@@ -1,0 +1,22 @@
+ROBOROCK FPV CONTROLLER - Windows x64
+
+ITALIANO
+1. Estrai TUTTO lo ZIP in una cartella scrivibile.
+2. Fai doppio clic su Start.bat. L'installazione parte automaticamente
+   se mancano i prerequisiti (serve Internet). Oppure scegli 16.
+3. Scegli 4 per autenticarti e visualizzare le informazioni del robot.
+4. Scegli 2 per configurare e provare la telecamera.
+5. Collega il controller PS4 e scegli 1 per la guida FPV.
+Leggi README.IT.md per istruzioni complete, sicurezza e limiti.
+
+ENGLISH
+1. Extract ALL files into a writable folder.
+2. Double-click Start.bat. Setup runs automatically if prerequisites
+   are missing (Internet required). Or select option 16.
+3. Select 4 to sign in and view robot information.
+4. Select 2 to configure and test the camera.
+5. Connect your PS4 controller and select 1 for FPV driving.
+Read README.md for full instructions, safety information and limitations.
+
+Do not run fpv.py directly; use Start.bat or Run.ps1.
+Linux/macOS are not supported.

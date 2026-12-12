@@ -1,0 +1,5 @@
+python-roborock==7.40.0
+pygame-ce>=2.5,<3
+aiortc>=1.10,<2
+aiohttp>=3.10,<4
+numpy>=1.26,<3
