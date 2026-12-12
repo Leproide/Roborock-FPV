@@ -2,26 +2,43 @@
 
 [English](README.md) · **Italiano**
 
-Guida il tuo Roborock dal PC con un controller DualShock 4 della PlayStation 4, video in diretta, planimetria live e minimappa in stile videogioco. Non servono Home Assistant, emulatori Android, firmware modificati o root.
+Guida il tuo Roborock come un veicolo radiocomandato usando un controller e un PC Windows. Guarda la telecamera in diretta, segui il robot sulla mappa e visualizza gli avvisi di collisione direzionali direttamente sullo schermo.
 
-![FPV con minimappa HUD — mockup illustrativo](docs/mockups/01-fpv-hud.png)
+![Guida FPV con minimappa HUD — mockup illustrativo](docs/mockups/01-fpv-hud.png)
 
-> Progetto sperimentale indipendente, non affiliato a Roborock o Sony. Il modello utilizzato per lo sviluppo e le prove è il Qrevo Edge 2. Gli altri modelli non sono confermati. **Questa release è per Windows 10/11 x64.**
+Non servono Home Assistant, emulatori Android, root o firmware modificati.
 
-## Installazione e primo avvio (senza comandi)
+## Funzionalità
 
-1. Scarica lo ZIP della release ed **estrai tutto** in una cartella scrivibile (es. `Documenti\Roborock-FPV`). Non aprire i file direttamente dentro lo ZIP e non spostare Start.bat fuori dalla cartella.
-2. Fai doppio clic su `Start.bat` e scegli 16 (installazione/riparazione) oppure scegli direttamente una modalità: se necessario partirà l’installazione. Cerca Python 3.12/3.13 classico a 64 bit oppure installa Python 3.12 tramite WinGet, crea un ambiente isolato `.venv`, installa le dipendenze e scarica go2rtc v1.10.0 dalla release ufficiale GitHub. Verifica lo SHA-256 dell'archivio pubblicato da GitHub. Serve Internet. Se Windows mostra una richiesta di installazione, approva soltanto l'installazione Python prevista.
-3. Collega il DualShock 4 tramite USB, oppure abbinalo via Bluetooth tenendo premuti PS + SHARE finché il LED lampeggia e aggiungendo il dispositivo nelle impostazioni Windows. Per la prima prova è preferibile USB.
-4. Scegli 4 (informazioni robot). Inserisci l'email dell'account Roborock e il codice che ricevi via email. Se necessario, seleziona il robot. Deve essere già configurato nell'app ufficiale Roborock.
-5. Nell'app abilita la visione remota e configura il PIN/pattern di sicurezza della telecamera. Chiudi la visualizzazione live dell'app. Scegli 2 (solo telecamera) e verifica il video. Inserisci il **PIN già impostato sulla telecamera**, non il codice email.
-6. Fai uscire il robot dalla base usando i controlli ufficiali e termina le eventuali pulizie. Tienilo a vista, su un pavimento piano e libero. Chiudi il controllo remoto dell'app e scegli 1 (guida FPV). Digita `DRIVE` quando richiesto. Con sterzo e grilletti a riposo, premi una volta R1 per armare. Inizia a bassa velocità.
+- Acceleratore, retromarcia e sterzata proporzionali tramite controller.
+- Video FPV in diretta, minimappa HUD ridimensionabile o mappa affiancata.
+- Avvisi di collisione direzionali e vibrazione del controller, se supportata.
+- Ritorno alla base e pulizia localizzata autonoma dal controller.
+- Modalità sola telecamera e sola mappa, anche durante la pulizia autonoma.
+- Configurazione sola aspirazione e sgancio automatico supervisionato dei mop sui robot compatibili.
+- Salvataggio cifrato di login e PIN, gestione automatica del server video e watchdog per la chiusura delle sessioni.
+- Un unico lanciatore con menu italiano o inglese e installazione automatica.
 
-Agli avvii successivi vengono riutilizzati la sessione account e il PIN cifrati. Non devi aprire go2rtc manualmente. ESC o chiusura della finestra rilasciano le sessioni; il watchdog tenta il recupero in caso di crash.
+## Compatibilità
 
-### PIN grafico
+- **Windows 10/11 x64.** Linux e macOS non sono ancora supportati: salvataggio sicuro e supervisione dei processi utilizzano API specifiche di Windows.
+- **Roborock Qrevo Edge 2:** modello utilizzato per lo sviluppo e le prove reali. Altri modelli potrebbero funzionare, ma non sono stati verificati. Per la modalità FPV serve una telecamera compatibile.
+- **Controller:** testato con il controller PS4 (DualShock 4). I controller Xbox, PS5 (DualSense) e altri gamepad compatibili con SDL dovrebbero funzionare se pulsanti, analogici e grilletti sono mappati correttamente. Non sono ancora stati testati sul campo. Touchpad e vibrazione dipendono dal dispositivo e dal driver.
 
-Se l'app usa un pattern 3×3, converti i punti in numeri nell'ordine in cui tracci il pattern esistente, senza spazi:
+## Come iniziare
+
+1. Apri [Releases](../../releases/latest), scarica **Source code (zip)** ed estrai tutto l'archivio in una cartella scrivibile.
+2. Fai doppio clic su `Start.bat` e scegli **4 — Informazioni e stato robot**. Le dipendenze mancanti vengono installate automaticamente. È necessaria una connessione Internet. Se richiesto, conferma l'installazione di Python.
+3. Accedi con l'email utilizzata nell'app ufficiale Roborock e inserisci il codice ricevuto via email. Se richiesto, seleziona il robot.
+4. Nell'app ufficiale abilita la visione remota della telecamera e, se necessario, imposta il PIN o la sequenza grafica. Chiudi la visualizzazione live dell'app. Seleziona **2 — Solo telecamera** e inserisci il PIN già configurato per verificare il video.
+5. Collega il controller tramite USB o Bluetooth. Per il primo test è consigliato USB.
+6. Fai uscire il robot dalla base con i controlli ufficiali, interrompi eventuali pulizie e chiudi il controllo remoto dell'app. Scegli **1 — Guida FPV + mappa live**. Tieni il robot a vista su un pavimento libero e piano, digita `DRIVE` quando richiesto e premi una volta il dorsale destro per armare la guida.
+
+Login e PIN vengono salvati localmente tramite la cifratura di Windows. Non devi reinserirli a ogni avvio né lanciare go2rtc manualmente.
+
+### PIN grafico della telecamera
+
+Se la telecamera usa una sequenza grafica, inserisci i numeri corrispondenti nell'ordine in cui tracci il pattern, senza spazi:
 
 ```text
   1   2   3
@@ -29,108 +46,95 @@ Se l'app usa un pattern 3×3, converti i punti in numeri nell'ordine in cui trac
   7   8   9
 ```
 
-Non condividere il pattern con nessuno. Se lo cambi, scegli 14 (reimposta PIN telecamera). Un errore di rete non indica necessariamente PIN errato.
+Non condividere il PIN o il pattern. Se cambia, utilizza la voce 14 del menu.
 
-## Menu unico
+## Lanciatore
 
-Apri `Start.bat` e digita il numero della funzione. Il menu seleziona la lingua di Windows e permette di cambiarla con la voce 17. Dopo la chiusura di una modalità, premi INVIO per tornare al menu.
+Tutte le modalità sono disponibili da `Start.bat`. Quando chiudi una modalità, premi INVIO per tornare al menu.
 
-| Voce | Funzione |
+| Voce | Modalità |
 |---|---|
-| 1 | Guida FPV + mappa live (consigliata; regolazione sperimentale aspirazione disabilitata) |
-| 2 | Solo telecamera |
-| 3 | Solo mappa live, senza movimento |
-| 4 | Informazioni e stato del robot |
-| 5 | FPV sola aspirazione, senza regolazione sperimentale turbina |
-| 6 | Imposta sola aspirazione senza avviare pulizie |
-| 7 | Sgancio mop dalla base, supervisionato |
-| 8 | FPV con regolazione sperimentale aspirazione |
-| 9 | FPV con log diagnostici, senza regolazione sperimentale turbina |
+| **1** | Guida FPV + mappa live (consigliata) |
+| **2** | Solo telecamera |
+| **3** | Solo mappa live |
+| **4** | Informazioni e stato robot |
+| 5 | FPV sola aspirazione |
+| 6 | Configura sola aspirazione, senza movimento |
+| 7 | Sgancia mop dalla base |
+| 8 | FPV con regolazione aspirazione sperimentale |
+| 9 | FPV con log diagnostici |
 | 10 | Test collisioni a robot fermo |
-| 11 | Test sperimentale aspirazione |
+| 11 | Test aspirazione sperimentale |
 | 12 | Seleziona un altro robot |
 | 13 | Nuova autenticazione |
 | 14 | Reimposta PIN telecamera |
-| 15 | Cancella sessione e PIN locali (richiede conferma) |
+| 15 | Cancella sessione e PIN locali |
 | 16 | Installa / ripara dipendenze |
 | 17 | Cambia lingua del menu |
 | 0 | Esci |
 
-Le modalità utilizzano `Run.ps1` e il watchdog. Alla prima selezione l'installazione parte automaticamente se mancano i prerequisiti; la voce 16 permette di ripeterla manualmente. La voce 1 mantiene guida, video, minimappa, avvisi collisione, ritorno alla base e pulizia localizzata; non promette il controllo della potenza effettiva di aspirazione.
+## Comandi del controller
 
-## Comandi DualShock 4
+| Azione | PlayStation | Xbox |
+|---|---|---|
+| Arma / disarma | R1 | RB |
+| Acceleratore | R2 | RT |
+| Retromarcia | L2 | LT |
+| Sterza / ruota sul posto | Analogico sinistro ↔ | Analogico sinistro ↔ |
+| Stop | Cerchio | B |
+| Ritorno alla base (3 s) | Triangolo | Y |
+| Pulizia localizzata (3 s) | X | A |
+| Mostra / nascondi mappa | Touchpad / SHARE o Create | View / Back |
+| Mappa HUD / affiancata | OPTIONS | Menu / Start |
+| Dimensione mappa | Croce ← / → | Croce ← / → |
+| Aumenta aspirazione* | L3 | Pressione analogico sinistro |
+| Diminuisci aspirazione* | R3 | Pressione analogico destro |
+| Aspirazione Max+* | Croce ↓ | Croce ↓ |
 
-| Tasto | Funzione |
-|---|---|
-| R1 | Toggle armo/disarmo. |
-| R2 | Acceleratore proporzionale alla pressione. |
-| L2 | Retromarcia proporzionale. |
-| Analogico sinistro (orizzontale) | Sterzata proporzionale; rotazione sul posto senza grilletti. |
-| Cerchio | Stop RC o annulla attività autonoma avviata dal client. |
-| Triangolo, 3 secondi | Esce da RC e torna autonomamente alla base. |
-| X, 3 secondi | Esce da RC e avvia pulizia localizzata autonoma (se supportata). |
-| Touchpad / SHARE | Mostra/nascondi mappa. |
-| OPTIONS | Alterna mappa affiancata e minimappa HUD. |
-| Croce direzionale ← / → | Riduce/aumenta mappa, dal 15% al 55% a step del 5%. |
-| L3 / R3 | Aumenta/diminuisce preset aspirazione (sperimentale, RC fermo; voce 8). |
-| Croce direzionale ↓ | Boost Max+ (sperimentale, RC fermo; voce 8). |
+\* Sperimentale: solo voce 8, a robot armato ma fermo. I tasti Xbox indicano le equivalenze della mappatura SDL, non una compatibilità già testata.
 
-Rilasciando tutti i comandi il robot si ferma ma rimane armato. Premendo entrambi i grilletti il movimento si ferma. Velocità massima limitata a 0,12 m/s. La guida si disarma se perde focus, video o controller. Il ritorno alla base e la pulizia localizzata autonoma non vengono interrotti per la sola perdita di focus, controller o video; Cerchio/Spazio annullano esplicitamente le attività avviate dal client. Video, avvisi collisione e watchdog non sostituiscono la supervisione fisica.
+Rilasciando i grilletti e centrando l'analogico, il robot si ferma senza disarmarsi. Con entrambi i grilletti rilasciati puoi ruotare sul posto. Premendoli contemporaneamente il movimento si ferma. La velocità è limitata a 0,12 m/s. La perdita del focus, del controller o del video disarma la guida manuale, ma non interrompe intenzionalmente il ritorno alla base o la pulizia localizzata autonoma. Cerchio / B o Spazio arrestano esplicitamente le attività avviate dal client.
 
-Tastiera: `M` mostra/nascondi, `Tab` cambia HUD, `+`/`-` dimensione, `F5` aggiorna, `Spazio` stop, `Esc` chiudi. `F8` seguito dal clic fisico sul touchpad permette di apprendere il pulsante grezzo se SDL lo espone; altrimenti usa SHARE/M. Puoi trascinare il divisore della mappa affiancata con il mouse. HUD e affiancata hanno dimensioni indipendenti durante la sessione.
+Tastiera: `M` mostra/nascondi mappa, `Tab` cambia layout, `+` / `-` dimensione, `F5` aggiorna, `Spazio` stop, `Esc` chiudi. Se il touchpad non viene riconosciuto, usa SHARE/Create, View/Back oppure M. Premi F8 e poi il touchpad per apprendere il pulsante, se il driver lo espone. Il divisore della mappa affiancata è anche trascinabile con il mouse.
 
-## Anteprime interfaccia
-
-Le immagini sono **mockup illustrativi**, non screenshot reali. Video, planimetria, posizione e telemetria sono fittizi; il layout riprende l'interfaccia SDL del programma.
+## Anteprime dell'interfaccia
 
 | Mappa affiancata | Collisione direzionale |
 |---|---|
 | ![Mockup mappa affiancata](docs/mockups/02-fpv-side.png) | ![Mockup collisione](docs/mockups/03-collision.png) |
 
-Mappa: aggiornamento indicativo ogni 5 secondi durante le attività, in funzione dei tempi di risposta; backoff su errori. Alla base viene sospeso il polling della mappa dopo un ultimo aggiornamento, mantenendo controlli leggeri dello stato. Nascondendo la mappa si sospendono le richieste. La modalità sola mappa può monitorare la pulizia autonoma senza inviare comandi di movimento. Posizione disponibile solo se fornita dal robot.
+Le immagini sono mockup illustrativi, non screenshot reali. HUD e mappa affiancata sono ridimensionabili indipendentemente dal 15% al 55%, a intervalli del 5%. La mappa si aggiorna indicativamente ogni cinque secondi durante le attività; il polling periodico viene sospeso alla base o quando è nascosta. Disponibilità e frequenza effettiva dipendono dal firmware e dalla rete. Collisioni molto rapide possono sfuggire al polling.
 
-Collisioni: il Qrevo Edge 2 è stato osservato esporre `adbumper_status` con indici sinistra/centro/destra. Il bordo rosso indica il lato colpito e sfuma entro 750 ms dall'ultima rilevazione; vibrazione del controller se supportata. Urti molto rapidi possono sfuggire al polling. Un ostacolo rilevato non equivale necessariamente a un urto.
+## Sola aspirazione e sgancio mop
 
-## Sola aspirazione, sgancio mop e limiti della turbina
+Per la sola aspirazione usa la voce 5 o 6. Per sganciare automaticamente i mop, abilita la relativa funzione nell'app ufficiale su un robot compatibile e posizionalo sulla base. Seleziona la voce 7, rimani accanto al robot e digita `DETACH`. Il programma avvia una pulizia ordinaria in sola aspirazione, lasciando al firmware la gestione del meccanismo. Premi INVIO quando il robot è uscito dalla base senza mop (Q/Esc annulla; timeout indicativo 60 secondi più latenza delle richieste). Non tirare i mop con i motori in movimento.
 
-1. Nell'app ufficiale abilita lo sgancio automatico dei mop, se supportato, e seleziona sola aspirazione. Per lo sgancio il robot deve essere sulla base.
-2. Chiudi altre modalità FPV e scegli 7 (sgancia mop). Digita `DETACH` soltanto quando sei accanto al robot e pronto a vederlo muovere. Il programma imposta acqua disattivata (`200`) e avvia una breve pulizia ordinaria, lasciando al firmware lo sgancio dei mop. Appena il robot è uscito dalla base lasciando fisicamente i mop, premi INVIO per arrestarlo. Q/ESC annullano; timeout circa 60 secondi più latenza delle richieste. Non viene comandato direttamente il meccanismo di sgancio. Se non funziona, usa l'app ufficiale. Non tirare i mop con motori in movimento.
-3. Scegli 8 (FPV con aspirazione sperimentale) con il robot fermo e fuori dalla base. Con RC armato ma robot fermo, L3/R3/croce giù selezionano Quiet, Balanced, Turbo, Max o Max+. Il programma verifica prima la configurazione di sola aspirazione.
-
-**Limite noto:** durante le prove sul Qrevo Edge 2 i preset sono stati accettati e `fan_power` è cambiato anche con mop sganciati, ma il regime fisico della turbina non ha seguito i preset richiesti. Non esiste ancora un override verificato della potenza durante RC. Il firmware potrebbe usare un regime fisso. I controlli sono sperimentali; la conferma del preset non è prova di aspirazione effettiva. La pulizia localizzata è autonoma. Usa la voce 1 o 5 per evitare la regolazione sperimentale. I preset di pulizia rimangono salvati sul robot: ripristina aspirazione/lavaggio nell'app quando desideri.
+**Regolazione sperimentale dell'aspirazione:** la voce 8 può modificare il preset configurato, ma nelle prove sull'Edge 2 la turbina non ha seguito il preset richiesto durante la guida RC, nemmeno con i mop sganciati. Non è un controllo manuale verificato della potenza. Le voci 1 e 5 disabilitano la regolazione sperimentale. La pulizia localizzata è autonoma. Ripristina le normali impostazioni di pulizia dall'app ufficiale se necessario.
 
 ## Risoluzione problemi
 
-- **Installazione fallita:** chiudi FPV e go2rtc, controlla Internet, scegli 16 nel menu. Se manca WinGet, installa Python 3.12/3.13 x64 classico da [python.org](https://www.python.org/downloads/windows/) e riprova. Evita Python del Microsoft Store: può causare `PermissionError` con i Windows Job Object.
-- **Niente video:** prova prima la voce 2 (solo telecamera). Chiudi la live view del telefono e ogni go2rtc avviato manualmente. Le porte locali 1984, 8554 e 8555 devono essere libere; non esporle a Internet. Resetta il PIN solo se realmente cambiato. Se manca go2rtc, ripeti l'installazione.
-- **Controller non rilevato:** prova USB, usa `joy.cpl` per verificarlo in Windows, evita emulatori concorrenti se possibile. Mantieni la finestra FPV attiva durante la guida.
-- **Errore watchdog o crash:** consulta `logs`. Se il rilascio remoto non è confermato, arresta il robot tramite app ufficiale o controlli fisici. Non aprire un'altra sessione durante il recupero. Perdita rete, spegnimento PC o terminazione anche del watchdog possono impedire la chiusura remota.
-- **Mappa non cambia:** disponibilità e frequenza dipendono da firmware e rete. F5 richiede aggiornamento. La mappa da sola non avvia pulizie.
-- **Problemi account:** scegli 13 (nuova autenticazione) solo se la sessione salvata è scaduta/revocata. Un timeout da solo non richiede un nuovo login.
-- **Log diagnostici:** `logs/runtime-*.log`, `logs/watchdog-*.log`, `logs/collision-*.jsonl`. Controllali prima di condividerli: la redazione automatica non garantisce di rimuovere tutti i dati sensibili.
+- **Installazione:** usa la voce 16. Se WinGet non è disponibile, installa Python 3.12 o 3.13 x64 classico da [python.org](https://www.python.org/downloads/windows/). Evita Python del Microsoft Store, che può causare errori di autorizzazione del watchdog.
+- **Niente video:** prova prima la voce 2. Chiudi la telecamera dell'app ufficiale e ogni istanza go2rtc avviata separatamente. Le porte locali 1984, 8554 e 8555 devono essere libere; non esporle a Internet.
+- **Controller non rilevato:** prova USB e verifica il dispositivo con `joy.cpl`. Deve essere riconosciuto come gamepad da SDL: un joystick generico o un controller senza mappatura potrebbe non funzionare. Evita emulatori concorrenti.
+- **Sessione o PIN:** usa la voce 13 solo se la sessione non è più valida e la voce 14 se il PIN è cambiato. Un timeout di rete non indica necessariamente credenziali errate.
+- **Crash o sessione remota ancora attiva:** consulta la cartella `logs`. Se la disconnessione non è confermata, usa l'app ufficiale o i controlli fisici per fermare il robot. Non avviare altre sessioni durante il recupero. Perdita della rete, spegnimento del PC o terminazione del watchdog possono impedire la chiusura remota.
 
-## Sistemi supportati e architettura
+Tieni il robot a vista durante la guida. Video, avvisi collisione e recupero automatico non sostituiscono la supervisione. Controlla che i log non contengano dati privati prima di condividerli.
 
-Windows 10/11 x64, CPython 3.12/3.13 classico, Internet, account/robot compatibile, modello con telecamera per FPV e controller riconosciuto da SDL. Cartella scrivibile. Non servono normalmente privilegi amministrativi. Le dipendenze vengono installate nell'ambiente locale, non globalmente.
+## Dettagli tecnici
 
-**Linux e macOS non sono supportati da questa release.** Il salvataggio credenziali usa DPAPI, il recupero usa Windows Job Object e `msvcrt`, il gestore video avvia `go2rtc.exe`. Python, pygame-ce, aiortc e go2rtc sono multipiattaforma, ma per un porting corretto serve sostituire storage sicuro e supervisione dei processi/sessioni. Non aggirare il watchdog avviando `fpv.py` direttamente.
+Il progetto utilizza python-roborock, pygame-ce/SDL, aiortc e go2rtc. I comandi privilegiano la LAN quando supportata, con fallback cloud; la mappa utilizza MQTT e il video WebRTC (P2P o relay). Il cloud ufficiale rimane disponibile. Sessione e PIN sono cifrati in `%LOCALAPPDATA%\RoborockFPV\session.dpapi`; password e codici OTP email non vengono salvati.
 
-Connessione ibrida: LAN quando supportata, fallback cloud della libreria python-roborock; mappe tramite il percorso MQTT della libreria, video tramite go2rtc/WebRTC (P2P o relay in funzione della negoziazione). Mantieni il cloud ufficiale attivo. Sessione e PIN sono cifrati per utente Windows in `%LOCALAPPDATA%\RoborockFPV\session.dpapi`; non vengono memorizzati OTP email o password account. Il watchdog mantiene i journal di recupero nello stesso profilo. La release non contiene dati personali.
-
-## Comandi PowerShell per utenti tecnici
+Per utenti avanzati, dalla cartella del progetto:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
 .\Run.ps1 drive -LiveMap -DisableSuction
-.\Run.ps1 drive -LiveMap -VacuumOnly -DisableSuction
-.\Run.ps1 drive -LiveMap -VacuumOnly -ExperimentalSuction
-.\Run.ps1 drive -LiveMap -CollisionDebug -DisableSuction
-.\Run.ps1 map
 .\Run.ps1 video
+.\Run.ps1 map
 .\Run.ps1 inspect
-.\Run.ps1 vacuum-only -DetachMops
+.\Run.ps1 drive -LiveMap -VacuumOnly -ExperimentalSuction
 ```
 
-Usa sempre `Run.ps1` o `Start.bat`, non avviare `fpv.py` saltando `supervisor.py`. Per aggiornare puoi estrarre la release in una nuova cartella: sessione DPAPI e PIN seguono l'utente Windows. Chiudi prima la vecchia istanza. La voce 16 del menu riscarica la versione fissata di go2rtc. Test sorgenti inclusi ([validazione](docs/VALIDATION.md)); le simulazioni non provano il funzionamento hardware o delle API native Windows.
+Utilizza sempre `Start.bat` o `Run.ps1` per mantenere la protezione del watchdog. Per aggiornare, estrai l'ultima release GitHub in una nuova cartella e chiudi prima eventuali istanze precedenti. Le sessioni salvate seguono l'utente Windows. Consulta le [note di validazione](docs/VALIDATION.md) per i test software, che non garantiscono la compatibilità hardware.
 
-Progetti upstream: [python-roborock](https://github.com/Python-roborock/python-roborock), [go2rtc v1.10.0](https://github.com/AlexxIT/go2rtc/releases/tag/v1.10.0), [pygame-ce](https://pyga.me/), [aiortc](https://github.com/aiortc/aiortc). Le dipendenze di terze parti mantengono le proprie licenze. Non è stata assegnata una licenza al codice di questo progetto: il maintainer dovrà sceglierla prima di pubblicarlo come open source.
+Progetto della community, non affiliato a Roborock o ai produttori di controller. Progetti upstream: [python-roborock](https://github.com/Python-roborock/python-roborock), [go2rtc](https://github.com/AlexxIT/go2rtc), [pygame-ce](https://pyga.me/), [aiortc](https://github.com/aiortc/aiortc). Le dipendenze di terze parti mantengono le rispettive licenze.
