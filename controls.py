@@ -33,6 +33,14 @@ class HoldAction:
         return 0 if self.start is None else min(1,(now-self.start)/self.seconds)
 
 
+class DockHold(HoldAction):
+    """Stop on the leading edge, dock only after a continuous allowed hold."""
+    def update(self, pressed, now, allowed=True):
+        started = bool(pressed and allowed and not self.latched and self.start is None)
+        confirmed = super().update(pressed, now, allowed)
+        return started, confirmed
+
+
 class TouchInput:
     def __init__(self):
         self.path=Path(os.environ.get('LOCALAPPDATA', str(Path.home())))/'RoborockFPV'/'controls.json'

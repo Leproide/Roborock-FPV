@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.4 — docking and throttle validation
+- Rebase throttle confirmed working in an Edge 2 hardware test; short and legacy remain diagnostic CLI options.
+- Triangle/Y stops immediately and disarms RC; hold for three seconds to request docking once. Releasing early leaves the robot stopped.
+- Loss of focus, controller or video cancels an unconfirmed hold, not an already requested autonomous docking task.
+
+## 0.11.3 — experimental throttle correction
+- Rebase significant speed changes with a neutral command and a bounded expiry gap; keep RC armed.
+- Optional short non-overlapping pulses and legacy scheduling for comparison.
+- HUD reports requested and last acknowledged translation; diagnostics record throttle rebase events.
+- Actual Edge 2 speed response still requires hardware testing.
+
 ## 0.11.2 — unified launcher
 - One Start.bat menu, Italian/English; recommended modes first.
 - Default menu driving disables experimental suction adjustments; experimental modes remain accessible.

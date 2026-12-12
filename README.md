@@ -82,7 +82,7 @@ All modes are available from `Start.bat`. Close a mode and press Enter to return
 | Reverse | L2 | LT |
 | Steer / turn in place | Left stick ↔ | Left stick ↔ |
 | Stop | Circle | B |
-| Return to dock (hold 3 s) | Triangle | Y |
+| Stop immediately / return to dock (hold 3 s) | Triangle | Y |
 | Spot cleaning (hold 3 s) | Cross (X) | A |
 | Show / hide map | Touchpad / SHARE or Create | View / Back |
 | HUD / side map | OPTIONS | Menu / Start |
@@ -94,6 +94,8 @@ All modes are available from `Start.bat`. Close a mode and press Enter to return
 \* Experimental: option 8 only, with the robot armed but stationary. Xbox labels are the equivalent SDL mappings, not a guarantee of tested compatibility.
 
 Release the triggers and center the stick to stop without disarming. With both triggers released, the stick rotates the robot in place. Pressing both triggers together stops movement. Driving speed is capped at 0.12 m/s. Loss of focus, controller or video disarms manual driving, but does not intentionally cancel an autonomous return to dock or spot clean. Circle / B or Space stops a client-started task explicitly.
+
+Triangle / Y stops manual driving immediately and disarms RC; keep it pressed for three seconds to request docking. Releasing early leaves the robot stopped. The default throttle correction was tested on the Qrevo Edge 2; alternative motion modes are for diagnostics only.
 
 Keyboard shortcuts: `M` toggle map, `Tab` switch map layout, `+` / `-` resize, `F5` refresh map, `Space` stop, `Esc` exit. If your touchpad click is not recognized, use SHARE/Create, View/Back or M instead. Press F8 and click the touchpad to learn a raw button when the driver exposes it. The side map divider can also be dragged with the mouse.
 

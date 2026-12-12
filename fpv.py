@@ -4,6 +4,7 @@ import datetime as dt
 import faulthandler
 from pathlib import Path
 from version import VERSION
+from motion import MotionPolicy
 import asyncio
 import contextlib
 import getpass
@@ -17,7 +18,7 @@ from video_server import managed_video
 from collision_debug import capture_robot, stationary_probe, exception_details
 from collision_hud import draw_collision, rumble_contact
 from vacuum_mode import prepare as prepare_vacuum, guided_detach, vacuum_configured, read_status
-from controls import (HoldAction, CollisionFeed, TouchInput, map_width, throttle, drive_axes,
+from controls import (HoldAction, DockHold, CollisionFeed, TouchInput, map_width, throttle, drive_axes,
                       map_step, fan_target, FAN_NAMES, ButtonEdges, axis, controls_neutral, local_available, stop_policy)
 
 MAX_V = 0.12
@@ -59,9 +60,9 @@ class Robot:
         self.seq = 0
         await self.send('app_rc_start')
 
-    async def move(self, v, w):
+    async def move(self, v, w, duration=PULSE_MS):
         self.seq += 1
-        return await self.send('app_rc_move', [dict(velocity=round(v, 3), omega=round(w, 3), seqnum=self.seq, duration=PULSE_MS)], timeout=1.0)
+        return await self.send('app_rc_move', [dict(velocity=round(v, 3), omega=round(w, 3), seqnum=self.seq, duration=duration)], timeout=1.0)
 
     async def stop(self, all_cleaning=False):
         ok = True
@@ -222,7 +223,7 @@ class Video:
             await asyncio.wait_for(self.pc.close(), 5)
 
 
-async def window(robot=None, map_only=False, live_map=False, experimental_suction=True):
+async def window(robot=None, map_only=False, live_map=False, experimental_suction=True, motion_mode="rebase"):
     trace = getattr(robot, 'trace', None)
     if trace is not None: trace.record("stage", name="window_init")
     import pygame as pg
@@ -248,7 +249,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
     arm_previous = True
     edges = ButtonEdges()
     armed = False
-    last_move = 0.
+    motion = MotionPolicy(motion_mode)
     was_moving = False
     fault = False
     last_frame = surface = None
@@ -259,7 +260,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
     fan_requested_at = 0.
     fan_queued = None
     fan_queue_until = 0.
-    dock_hold, spot_hold = HoldAction(3), HoldAction(3)
+    dock_hold, spot_hold = DockHold(3), HoldAction(3)
     auto_task = False
     dragging = False
     drive_mode = robot is not None and not map_only
@@ -343,7 +344,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
             neutral = False
             fan_action = None
             now = time.monotonic()
-            dock = spot = False
+            dock = spot = dock_started = dock_pressed = False
             if pad is not None:
                 arm = button(pg.CONTROLLER_BUTTON_RIGHTSHOULDER)
                 toggle = arm and not arm_previous
@@ -369,9 +370,14 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                 throttle_value, reverse_value = throttle(trigger), throttle(reverse)
                 v,w = drive_axes(x,trigger,reverse,MAX_V,MAX_W)
                 neutral = controls_neutral(x,trigger,reverse)
-                allow_action = fresh and focused and neutral and not stop and not safety_stop and not fault
-                dock = dock_hold.update(button(pg.CONTROLLER_BUTTON_Y), now, allow_action)
-                spot = spot_hold.update(button(pg.CONTROLLER_BUTTON_A), now, allow_action and not button(pg.CONTROLLER_BUTTON_Y))
+                allow_dock = fresh and focused and not stop and not safety_stop and not fault
+                dock_pressed = button(pg.CONTROLLER_BUTTON_Y)
+                dock_started, dock = dock_hold.update(dock_pressed, now, allow_dock)
+                # Triangle must stop even with a trigger pressed. Never arm or drive
+                # during its hold, and require a new R1 edge after release.
+                if dock_pressed:
+                    toggle = False
+                spot = spot_hold.update(button(pg.CONTROLLER_BUTTON_A), now, allow_dock and neutral and not dock_pressed)
             if map_toggle and drive_mode: show_map = not show_map
             if hud_toggle and drive_mode:
                 hud_map = not hud_map
@@ -381,7 +387,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                 if hud_map: hud_fraction = map_step(hud_fraction,resize_map)
                 else: fraction = map_step(fraction,resize_map)
             safe = bool(pad is not None and fresh and focused and not stop and not safety_stop and not fault)
-            disarm_rc, cancel_auto = stop_policy(safe, stop, toggle and armed, auto_task)
+            disarm_rc, cancel_auto = stop_policy(safe, stop or dock_started, toggle and armed, auto_task)
             if drive_mode:
                 was_armed = armed
                 if disarm_rc:
@@ -389,6 +395,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                     if robot.active and not fault:
                         if not await robot.stop(): fault = True
                     was_moving = False
+                    motion.reset()
                 if cancel_auto:
                     try:
                         await robot.send('app_stop')
@@ -401,12 +408,17 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                 elif safety_stop and auto_task:
                     if trace is not None: trace.record('auto_task_preserved', reason='focus_or_controller')
                     action_note = 'Autonomous task continues (manual controls disabled)' 
-                if (dock or spot) and safe and not fault:
+                if dock_started and not fault:
+                    action_note = 'Stopped. Hold Triangle/Y for 3s to dock'
+                    if trace is not None: trace.record('dock_hold_started')
+                if (dock or spot) and safe and not fault and video.fresh() and pg.key.get_focused() and pad.attached():
                     armed = False
                     was_moving = False
+                    motion.reset()
                     try:
                         await robot.autonomous('app_charge' if dock else 'app_spot')
                         auto_task = True
+                        if trace is not None and dock: trace.record('dock_hold_confirmed')
                         action_note = 'Return to dock requested' if dock else 'Spot clean requested (autonomous)'
                     except Exception as exc:
                         fault = True
@@ -418,7 +430,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                         try:
                             await robot.start()
                             armed = True
-                            last_move = time.monotonic()
+                            motion.reset()
                             action_note = ''
                         except Exception as exc:
                             if trace is not None: trace.record('rc_error', **exception_details(exc))
@@ -428,15 +440,21 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                             await robot.stop()
                 elif toggle and auto_task:
                     action_note = 'Circle to stop autonomous task before arming'
-                if armed and robot.active and safe and (v != 0 or w != 0 or was_moving) and (time.monotonic()-last_move >= .15 or (was_moving and v == w == 0)):
+                move = None
+                if armed and robot.active and safe and not dock_pressed and video.fresh() and pg.key.get_focused() and pad.attached():
+                    move = motion.plan(time.monotonic(), v, w)
+                if move is not None:
                     try:
-                        await robot.move(v,w)
-                        last_move = time.monotonic()
-                        was_moving = v != 0 or w != 0
+                        if trace is not None and move.reason == 'rebase':
+                            trace.record('throttle_rebase', requested_v=round(v,3), requested_w=round(w,3), previous_v=motion.last[0], anchor_v=motion.anchor)
+                        await robot.move(move.velocity, move.omega, move.duration)
+                        motion.acknowledged(move, time.monotonic())
+                        was_moving = motion.last != (0., 0.)
                     except Exception as exc:
                         if trace is not None: trace.record('rc_error', **exception_details(exc))
                         print('RC move failed:', type(exc).__name__, flush=True)
                         armed = was_moving = False
+                        motion.reset()
                         fault = True
                         await robot.stop()
                 # Fan setting only: no cleaning-start or water commands here. Do not send
@@ -451,8 +469,8 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                         fan_note = 'Fan setting not confirmed; check robot/app'
                         print(fan_note, flush=True)
                         fan_pending = None
-                fan_safe = bool(armed and robot.active and safe and neutral and not was_moving
-                                and not auto_task and not dock and not spot and not toggle and not fault
+                fan_safe = bool(armed and robot.active and safe and neutral and not was_moving and time.monotonic() >= motion.hold_until
+                                and not auto_task and not dock_pressed and not spot and not toggle and not fault
                                 and video.fresh() and pg.key.get_focused())
                 if not fan_safe:
                     fan_queued = None
@@ -545,10 +563,10 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
             elif drive_mode:
                 progress = max(dock_hold.progress(now),spot_hold.progress(now))
                 lines=[f'VIDEO: {"LIVE" if fresh else "STALE"} | PAD: {"OK" if pad else "not found"} | {note}',
-                       f'R1 toggle | Circle/Space stop | Triangle 3s dock | X 3s spot | R2 {throttle_value:.0%} L2 {reverse_value:.0%} | v={v:+.2f} w={w:+.2f}',
+                       f'R1 toggle | Circle/Space stop | Triangle stop/3s dock | X 3s spot | R2 {throttle_value:.0%} L2 {reverse_value:.0%} | req {v:+.2f} sent {motion.last[0]:+.2f}',
                        f'Touchpad/Share/M map | Options/Tab HUD | D-pad L/R or +/- {hud_fraction if hud_map else fraction:.0%} | F8 learn | ESC exit',
                        f'L3/R3 fan +/- | D-pad down boost | {fan_note}',
-                       (f'Hold {progress:.0%} | ' if progress else '')+(action_note or collision.status())]
+                       (f'Hold {progress:.0%} | ' if progress else '')+('Speed change: neutral gap | ' if time.monotonic()<motion.hold_until else '')+(action_note or collision.status())]
                 if trace is not None:
                     cadence=collision.last_interval or 0
                     state='FULL' if trace.full else 'ERROR' if trace.error else 'ON'
@@ -610,6 +628,7 @@ def parse_args(argv=None):
     p.add_argument('mode', choices=['video','inspect','drive','suction-test','map','logout','collision-debug','vacuum-only'])
     p.add_argument('--collision-debug', action='store_true', help='Capture selected-device messages during FPV drive')
     p.add_argument('--experimental-suction', action=argparse.BooleanOptionalAction, default=True, help='Stationary RC fan setting tests (enabled by default)')
+    p.add_argument('--motion-mode', choices=MotionPolicy.MODES, default='rebase', help='RC scheduling: rebase (default; tested on Edge 2), short/legacy (diagnostics only)')
     p.add_argument('--live-map', action='store_true', help='Experimental concurrent map polling during RC')
     p.add_argument('--reauth', action='store_true', help='Request a new email login code')
     p.add_argument('--select-device', action='store_true', help='Choose a different robot')
@@ -647,11 +666,11 @@ async def main():
                     async with capture_robot(robot, 'drive') as trace:
                         trace.record('stage', name='managed_video_enter')
                         async with managed_video(robot, args.reset_camera_pin):
-                            trace.record('stage', name='managed_video_ready')
-                            await window(robot, live_map=args.live_map, experimental_suction=args.experimental_suction)
+                            trace.record('stage', name='managed_video_ready', motion_mode=args.motion_mode)
+                            await window(robot, live_map=args.live_map, experimental_suction=args.experimental_suction, motion_mode=args.motion_mode)
                 else:
                     async with managed_video(robot, args.reset_camera_pin):
-                        await window(robot, live_map=args.live_map, experimental_suction=args.experimental_suction)
+                        await window(robot, live_map=args.live_map, experimental_suction=args.experimental_suction, motion_mode=args.motion_mode)
         elif args.mode == 'collision-debug':
             async with capture_robot(robot, 'stationary') as trace:
                 await stationary_probe(robot, trace)

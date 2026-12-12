@@ -82,7 +82,7 @@ Tutte le modalità sono disponibili da `Start.bat`. Quando chiudi una modalità,
 | Retromarcia | L2 | LT |
 | Sterza / ruota sul posto | Analogico sinistro ↔ | Analogico sinistro ↔ |
 | Stop | Cerchio | B |
-| Ritorno alla base (3 s) | Triangolo | Y |
+| Stop immediato / ritorno alla base (3 s) | Triangolo | Y |
 | Pulizia localizzata (3 s) | X | A |
 | Mostra / nascondi mappa | Touchpad / SHARE o Create | View / Back |
 | Mappa HUD / affiancata | OPTIONS | Menu / Start |
@@ -94,6 +94,8 @@ Tutte le modalità sono disponibili da `Start.bat`. Quando chiudi una modalità,
 \* Sperimentale: solo voce 8, a robot armato ma fermo. I tasti Xbox indicano le equivalenze della mappatura SDL, non una compatibilità già testata.
 
 Rilasciando i grilletti e centrando l'analogico, il robot si ferma senza disarmarsi. Con entrambi i grilletti rilasciati puoi ruotare sul posto. Premendoli contemporaneamente il movimento si ferma. La velocità è limitata a 0,12 m/s. La perdita del focus, del controller o del video disarma la guida manuale, ma non interrompe intenzionalmente il ritorno alla base o la pulizia localizzata autonoma. Cerchio / B o Spazio arrestano esplicitamente le attività avviate dal client.
+
+Triangolo / Y arresta subito la guida manuale e disarma RC; tienilo premuto per tre secondi per richiedere il ritorno alla base. Rilasciandolo prima, il robot rimane fermo. La correzione dell’acceleratore predefinita è stata provata sul Qrevo Edge 2; le modalità di movimento alternative sono solo diagnostiche.
 
 Tastiera: `M` mostra/nascondi mappa, `Tab` cambia layout, `+` / `-` dimensione, `F5` aggiorna, `Spazio` stop, `Esc` chiudi. Se il touchpad non viene riconosciuto, usa SHARE/Create, View/Back oppure M. Premi F8 e poi il touchpad per apprendere il pulsante, se il driver lo espone. Il divisore della mappa affiancata è anche trascinabile con il mouse.
 
