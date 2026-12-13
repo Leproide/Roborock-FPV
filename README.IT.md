@@ -71,6 +71,10 @@ Tutte le modalità sono disponibili da `Start.bat`. Quando chiudi una modalità,
 | 15 | Cancella sessione e PIN locali |
 | 16 | Installa / ripara dipendenze |
 | 17 | Cambia lingua del menu |
+| 18 | Dispositivi audio e volumi |
+| 19 | Volume generale voce robot |
+| 20 | FPV senza audio (compatibilità) |
+| 21 | Solo telecamera senza audio (compatibilità) |
 | 0 | Esci |
 
 ## Comandi del controller
@@ -87,6 +91,8 @@ Tutte le modalità sono disponibili da `Start.bat`. Quando chiudi una modalità,
 | Mostra / nascondi mappa | Touchpad / SHARE o Create | View / Back |
 | Mappa HUD / affiancata | OPTIONS | Menu / Start |
 | Dimensione mappa | Croce ← / → | Croce ← / → |
+| Parla (tieni premuto) | L1 | LB |
+| Ascolto on/off | Croce ↑ | D-pad ↑ |
 | Aumenta aspirazione* | L3 | Pressione analogico sinistro |
 | Diminuisci aspirazione* | R3 | Pressione analogico destro |
 | Aspirazione Max+* | Croce ↓ | Croce ↓ |
@@ -98,6 +104,12 @@ Rilasciando i grilletti e centrando l'analogico, il robot si ferma senza disarma
 Triangolo / Y arresta subito la guida manuale e disarma RC; tienilo premuto per tre secondi per richiedere il ritorno alla base. Rilasciandolo prima, il robot rimane fermo. La correzione dell’acceleratore predefinita è stata provata sul Qrevo Edge 2; le modalità di movimento alternative sono solo diagnostiche.
 
 Tastiera: `M` mostra/nascondi mappa, `Tab` cambia layout, `+` / `-` dimensione, `F5` aggiorna, `Spazio` stop, `Esc` chiudi. Se il touchpad non viene riconosciuto, usa SHARE/Create, View/Back oppure M. Premi F8 e poi il touchpad per apprendere il pulsante, se il driver lo espone. Il divisore della mappa affiancata è anche trascinabile con il mouse.
+
+## Audio bidirezionale (sperimentale)
+
+Nelle modalità FPV e telecamera l'audio viene negoziato tramite WebRTC. Tieni premuto L1/LB (o T) per parlare, premi la croce su (o U) per attivare/disattivare l'ascolto. In modalità solo telecamera usa T e U. Il microfono del PC viene aperto solo durante la pressione, si chiude al rilascio o alla perdita del focus; l'ascolto viene temporaneamente silenziato durante la conversazione per ridurre il feedback. Non viene registrato audio su disco.
+
+La voce 18 configura i dispositivi, il volume PC e facoltativamente il volume conversazione sul robot. La voce 19 modifica il volume generale del robot, non specificamente gli avvisi della telecamera. Gli avvisi di privacy del firmware rimangono invariati. Se l'audio non funziona, prova le voci 20/21 o `-NoAudio`. L'audio dell'Edge 2 resta da verificare fisicamente. Usa cuffie per evitare feedback.
 
 ## Anteprime dell'interfaccia
 

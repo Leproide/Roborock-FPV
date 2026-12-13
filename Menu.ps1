@@ -7,6 +7,8 @@ function Ready {
     if (-not (Test-Path -LiteralPath '.venv\Scripts\python.exe' -PathType Leaf)) { return $false }
     if (-not (Test-Path -LiteralPath 'go2rtc.exe' -PathType Leaf) -or -not (Test-Path -LiteralPath 'go2rtc.sha256' -PathType Leaf)) { return $false }
     try {
+        & '.\.venv\Scripts\python.exe' -c 'import sounddevice' 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { return $false }
         $expected = (Get-Content -LiteralPath 'go2rtc.sha256' -Raw).Trim()
         return ($expected -match '^[A-Fa-f0-9]{64}$' -and (Get-FileHash -LiteralPath 'go2rtc.exe' -Algorithm SHA256).Hash -eq $expected)
     } catch { return $false }
@@ -32,6 +34,10 @@ $entries = [ordered]@{
     '12' = @{En='Select another robot'; It='Seleziona un altro robot'; Args=@('inspect','-SelectDevice')}
     '13' = @{En='Sign in again'; It='Nuova autenticazione'; Args=@('inspect','-Reauth')}
     '14' = @{En='Reset camera PIN'; It='Reimposta PIN telecamera'; Args=@('video','-ResetCameraPin')}
+    '18' = @{En='Audio devices and playback / conversation volume'; It='Dispositivi audio e volumi ascolto / conversazione'; Args=@('audio-settings')}
+    '19' = @{En='Robot general voice volume'; It='Volume generale voce robot'; Args=@('sound-volume')}
+    '20' = @{En='FPV video-only fallback (no audio)'; It='FPV senza audio (compatibilita)'; Args=@('drive','-LiveMap','-DisableSuction','-NoAudio')}
+    '21' = @{En='Camera only without audio (fallback)'; It='Solo telecamera senza audio (compatibilita)'; Args=@('video','-NoAudio')}
     '15' = @{En='Remove saved local session and PIN'; It='Cancella sessione e PIN locali'; Args=@('logout')}
 }
 while ($true) {
@@ -39,13 +45,14 @@ while ($true) {
     Write-Host '===============================================' -ForegroundColor Cyan
     Write-Host '           ROBOROCK FPV CONTROLLER' -ForegroundColor Cyan
     Write-Host '===============================================' -ForegroundColor Cyan
-    foreach ($section in @(@('1','2','3','4'),@('5','6','7'),@('8','9','10','11'),@('12','13','14','15'))) {
+    foreach ($section in @(@('1','2','3','4'),@('5','6','7'),@('8','9','10','11'),@('12','13','14','15'),@('18','19','20','21'))) {
         Write-Host ''
         switch ($section[0]) {
             '1' { Say 'MAIN MODES' 'MODALITA PRINCIPALI' }
             '5' { Say 'VACUUM / MOPS' 'ASPIRAZIONE / MOP' }
             '8' { Say 'EXPERIMENTAL / DIAGNOSTICS' 'SPERIMENTALI / DIAGNOSTICA' }
             '12' { Say 'ACCOUNT / DEVICE' 'ACCOUNT / ROBOT' }
+            '18' { Say 'AUDIO / COMPATIBILITY' 'AUDIO / COMPATIBILITA' }
         }
         foreach ($key in $section) {
             $entry = $entries[$key]

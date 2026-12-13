@@ -71,6 +71,10 @@ All modes are available from `Start.bat`. Close a mode and press Enter to return
 | 15 | Remove saved local session and PIN |
 | 16 | Install / repair dependencies |
 | 17 | Switch menu language |
+| 18 | Audio devices and volumes |
+| 19 | Robot general voice volume |
+| 20 | FPV without audio (fallback) |
+| 21 | Camera only without audio (fallback) |
 | 0 | Exit |
 
 ## Gamepad controls
@@ -87,6 +91,8 @@ All modes are available from `Start.bat`. Close a mode and press Enter to return
 | Show / hide map | Touchpad / SHARE or Create | View / Back |
 | HUD / side map | OPTIONS | Menu / Start |
 | Map size | D-pad ← / → | D-pad ← / → |
+| Push-to-talk (hold) | L1 | LB |
+| Listen on/off | D-pad ↑ | D-pad ↑ |
 | Increase suction* | L3 | Left stick click |
 | Decrease suction* | R3 | Right stick click |
 | Max+ suction* | D-pad ↓ | D-pad ↓ |
@@ -98,6 +104,12 @@ Release the triggers and center the stick to stop without disarming. With both t
 Triangle / Y stops manual driving immediately and disarms RC; keep it pressed for three seconds to request docking. Releasing early leaves the robot stopped. The default throttle correction was tested on the Qrevo Edge 2; alternative motion modes are for diagnostics only.
 
 Keyboard shortcuts: `M` toggle map, `Tab` switch map layout, `+` / `-` resize, `F5` refresh map, `Space` stop, `Esc` exit. If your touchpad click is not recognized, use SHARE/Create, View/Back or M instead. Press F8 and click the touchpad to learn a raw button when the driver exposes it. The side map divider can also be dragged with the mouse.
+
+## Two-way audio (experimental)
+
+FPV and camera modes negotiate audio over WebRTC. Hold L1/LB (or T) to talk; press D-pad up (or U) to toggle listening. In camera-only mode use T and U. The PC microphone opens only during push-to-talk and closes on release or focus loss; playback is temporarily muted during talk to reduce feedback. No audio is recorded to disk.
+
+Option 18 configures audio devices, PC playback volume and optional robot conversation speaker volume. Option 19 adjusts general robot voice volume, not camera-specific notices. Firmware privacy notices are unchanged. If audio fails, use options 20/21 or `-NoAudio`. Edge 2 audio has not yet been hardware-tested. Headphones are recommended.
 
 ## Interface previews
 

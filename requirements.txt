@@ -3,3 +3,4 @@ pygame-ce>=2.5,<3
 aiortc>=1.10,<2
 aiohttp>=3.10,<4
 numpy>=1.26,<3
+sounddevice>=0.5,<1

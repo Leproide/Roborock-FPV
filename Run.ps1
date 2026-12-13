@@ -1,6 +1,7 @@
 param(
-    [ValidateSet('video','inspect','drive','suction-test','map','logout','collision-debug','vacuum-only')][string]$Mode = 'inspect',
+    [ValidateSet('video','inspect','drive','suction-test','map','logout','collision-debug','vacuum-only','audio-settings','sound-volume')][string]$Mode = 'inspect',
     [switch]$LiveMap,
+    [switch]$NoAudio,
     [ValidateSet('rebase','short','legacy')][string]$MotionMode = 'rebase',
     [switch]$CollisionDebug,
     [switch]$ExperimentalSuction,
@@ -18,6 +19,7 @@ if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) {
     exit 1
 }
 $Options = @('--motion-mode', $MotionMode)
+if ($NoAudio) { $Options += '--no-audio' }
 if ($LiveMap) { $Options += '--live-map' }
 if ($CollisionDebug) { $Options += '--collision-debug' }
 if ($ExperimentalSuction) { $Options += '--experimental-suction' }

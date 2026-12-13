@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 — experimental two-way audio
+- WebSocket WebRTC audio negotiation, playback and hold-to-talk; legacy video-only fallback.
+- Local device and volume settings, ordinary robot voice volume and optional conversation speaker volume.
+- Firmware privacy notices unchanged; audio hardware compatibility not yet verified.
+
 ## 0.11.4 — docking and throttle validation
 - Rebase throttle confirmed working in an Edge 2 hardware test; short and legacy remain diagnostic CLI options.
 - Triangle/Y stops immediately and disarms RC; hold for three seconds to request docking once. Releasing early leaves the robot stopped.

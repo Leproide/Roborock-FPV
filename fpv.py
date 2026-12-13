@@ -1,4 +1,4 @@
-"""Roborock FPV POC: receive-only video, short RC pulses, supervised diagnostics."""
+"""Roborock FPV POC: video and optional live audio, short RC pulses, supervised diagnostics."""
 import argparse
 import datetime as dt
 import faulthandler
@@ -160,7 +160,9 @@ async def connect_robot(reauth=False, select_device=False):
 
 
 class Video:
-    def __init__(self, trace=None):
+    def __init__(self, trace=None, audio_enabled=True):
+        self.audio_enabled = audio_enabled
+        self.audio = self.audio_task = self.ws = self.signal_task = self.http = None
         self.trace = trace
         self.frame = None
         self.last = 0.
@@ -177,6 +179,15 @@ class Video:
         from aiortc import RTCPeerConnection, RTCConfiguration, RTCSessionDescription
         self.pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
         self.pc.addTransceiver('video', direction='recvonly')
+        audio_transceiver = None
+        if self.audio_enabled:
+            try:
+                from audio_io import AudioIO
+                self.audio = AudioIO()
+                audio_transceiver = self.pc.addTransceiver(self.audio.mic_track(), direction='sendrecv')
+            except Exception as exc:
+                print('Audio unavailable:', type(exc).__name__, '; using video only')
+                self.audio = None
 
         if self.trace is not None:
             @self.pc.on('datachannel')
@@ -190,16 +201,28 @@ class Video:
         def track_handler(track):
             if track.kind == 'video':
                 self.task = asyncio.create_task(self.receive(track))
+            elif track.kind == "audio" and self.audio is not None:
+                self.audio_task = asyncio.create_task(self.audio.receive(track))
 
         await self.pc.setLocalDescription(await self.pc.createOffer())
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
-            async with session.post('http://127.0.0.1:1984/api/webrtc?src=roborock', data=self.pc.localDescription.sdp, headers={'Content-Type': 'application/sdp'}) as response:
-                if response.status not in (200, 201):
-                    body = (await response.text()).lower()
-                    reason = next((x for x in ('wrong pin code', 'incorrect old_password', 'wrong login', 'stream not found', 'timeout', 'connection is shut down') if x in body), 'camera negotiation failed')
-                    raise RuntimeError(f'go2rtc HTTP {response.status}: {reason}. Use -ResetCameraPin only if the existing PIN is incorrect.')
-                answer = await response.text()
-        await self.pc.setRemoteDescription(RTCSessionDescription(sdp=answer, type='answer'))
+        if self.audio is not None:
+            from audio_io import signal_ws
+            self.http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15))
+            self.ws, self.signal_task = await signal_ws(self.pc, self.http)
+            direction = audio_transceiver.currentDirection
+            self.audio.rx = direction in ('recvonly','sendrecv')
+            self.audio.tx = direction in ('sendonly','sendrecv')
+            print('Audio negotiated: receive=', self.audio.rx, 'send=', self.audio.tx)
+            self.audio.set_listen(self.audio.rx)
+        else:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+                async with session.post('http://127.0.0.1:1984/api/webrtc?src=roborock', data=self.pc.localDescription.sdp, headers={'Content-Type': 'application/sdp'}) as response:
+                    if response.status not in (200, 201):
+                        body = (await response.text()).lower()
+                        reason = next((x for x in ('wrong pin code', 'incorrect old_password', 'wrong login', 'stream not found', 'timeout', 'connection is shut down') if x in body), 'camera negotiation failed')
+                        raise RuntimeError(f'go2rtc HTTP {response.status}: {reason}. Use -ResetCameraPin only if the existing PIN is incorrect.')
+                    answer = await response.text()
+            await self.pc.setRemoteDescription(RTCSessionDescription(sdp=answer, type='answer'))
         if self.trace is not None: self.trace.record("stage", name="video_negotiated")
 
     async def receive(self, track):
@@ -215,6 +238,16 @@ class Video:
             if self.trace is not None: self.trace.record("video_error", **exception_details(exc))
 
     async def close(self):
+        if self.audio is not None:
+            with contextlib.suppress(Exception): self.audio.close()
+        for task in (self.audio_task, self.signal_task):
+            if task:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+        if self.ws:
+            with contextlib.suppress(Exception): await self.ws.close()
+        if self.http:
+            with contextlib.suppress(Exception): await self.http.close()
         if self.task:
             self.task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -223,7 +256,7 @@ class Video:
             await asyncio.wait_for(self.pc.close(), 5)
 
 
-async def window(robot=None, map_only=False, live_map=False, experimental_suction=True, motion_mode="rebase"):
+async def window(robot=None, map_only=False, live_map=False, experimental_suction=True, motion_mode="rebase", audio_enabled=True, audio_robot=None):
     trace = getattr(robot, 'trace', None)
     if trace is not None: trace.record("stage", name="window_init")
     import pygame as pg
@@ -234,7 +267,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
     pg.display.set_caption(f'Roborock FPV {VERSION} | Experimental')
     font = pg.font.SysFont('Consolas', 17)
     small = pg.font.SysFont('Consolas', 15)
-    video = Video(trace)
+    video = Video(trace, audio_enabled=audio_enabled)
     feed = MapFeed(robot.map_trait if robot else None)
     collision = CollisionFeed(robot)
     panel = MapPanel()
@@ -264,6 +297,8 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
     auto_task = False
     dragging = False
     drive_mode = robot is not None and not map_only
+    audio_up_previous = True
+    talk_ready = False
     def button(index):
         try:
             return bool(pad is not None and pad.get_button(index))
@@ -274,6 +309,20 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
     try:
         if not map_only:
             await video.open()
+            if video.audio is not None and video.audio.tx:
+                volume = video.audio.cfg.get('robot_volume')
+                target = audio_robot or robot
+                if target is not None and isinstance(volume, int) and 0 <= volume <= 100:
+                    # Wait for the source to start (go2rtc initializes talk volume itself).
+                    for _ in range(50):
+                        if video.fresh(): break
+                        await asyncio.sleep(.1)
+                    if video.fresh():
+                        try:
+                            await target.send('set_voice_chat_volume', {'volume': volume}, timeout=3)
+                            print('Robot conversation volume requested:', volume)
+                        except Exception as exc:
+                            video.audio.error = 'Robot chat volume: '+type(exc).__name__
         if trace is not None: trace.record("stage", name="window_running")
         running = True
         while running:
@@ -282,6 +331,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
             map_toggle = False
             hud_toggle = False
             resize_map = 0
+            audio_toggle = False
             for ev in pg.event.get():
                 if ev.type == pg.QUIT:
                     running = False
@@ -293,6 +343,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                     elif trace is not None and ev.key == pg.K_q:
                         running = False
                     elif ev.key == pg.K_ESCAPE: running = False
+                    elif ev.key == pg.K_u: audio_toggle = True
                     elif ev.key == pg.K_SPACE: stop = True
                     elif ev.key == pg.K_m and drive_mode: map_toggle = True
                     elif ev.key == pg.K_TAB and drive_mode: hud_toggle = True
@@ -309,7 +360,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                     if trace is not None: trace.record("focus", focused=True)
                 elif ev.type == pg.MOUSEBUTTONDOWN and ev.button == 1 and drive_mode:
                     width, height = screen.get_size()
-                    if ev.pos[1] >= height-129 and ev.pos[0] >= width-160:
+                    if ev.pos[1] >= height-(153 if video.audio is not None else 129) and ev.pos[0] >= width-160:
                         map_toggle = True
                     elif show_map and not hud_map and abs(ev.pos[0]-(width-map_width(width,fraction))) <= 12:
                         dragging = True
@@ -378,6 +429,16 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                 if dock_pressed:
                     toggle = False
                 spot = spot_hold.update(button(pg.CONTROLLER_BUTTON_A), now, allow_dock and neutral and not dock_pressed)
+            if video.audio is not None:
+                audio_up = button(pg.CONTROLLER_BUTTON_DPAD_UP)
+                if audio_up and not audio_up_previous and focused: audio_toggle = True
+                audio_up_previous = audio_up
+                if audio_toggle and focused: video.audio.set_listen(not video.audio.listening)
+                held = button(pg.CONTROLLER_BUTTON_LEFTSHOULDER) or bool(pg.key.get_pressed()[pg.K_t])
+                permitted = fresh and focused and not safety_stop and not stop and not fault
+                if not permitted: talk_ready = False
+                elif not held: talk_ready = True
+                video.audio.set_talk(permitted and talk_ready and held)
             if map_toggle and drive_mode: show_map = not show_map
             if hud_toggle and drive_mode:
                 hud_map = not hud_map
@@ -538,7 +599,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
             if video.frame is not None and video.frame is not last_frame:
                 last_frame = video.frame
                 surface = pg.surfarray.make_surface(last_frame.swapaxes(0,1))
-            body_h = max(1,height-129)
+            body_h = max(1,height-(153 if video.audio is not None else 129))
             map_w = map_width(width,fraction) if show_map and not map_only and not hud_map else 0
             video_w = width-map_w
             vr = None
@@ -578,11 +639,15 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                 screen.blit(small.render('MAP: '+('HUD' if hud_map else 'SIDE') if show_map else 'MAP: OFF',True,(220,230,240)),(max(0,width-145),body_h+6))
             else:
                 lines=['VIDEO ONLY | ESC exit']
+            if video.audio is not None:
+                lines.append(video.audio.status()+' | L1/T talk | Up/U listen')
             for i,line in enumerate(lines):
-                screen.blit(small.render(line,True,(220,230,240)),(10,max(0,height-124)+i*24))
+                screen.blit(small.render(line,True,(220,230,240)),(10,max(0,height-(148 if video.audio is not None else 124))+i*24))
             pg.display.flip()
             await asyncio.sleep(.025)
     finally:
+        if video.audio is not None:
+            with contextlib.suppress(Exception): video.audio.close()
         try:
             await collision.close()
             await feed.close()
@@ -625,7 +690,8 @@ async def diagnostics(robot, suction=False):
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser()
-    p.add_argument('mode', choices=['video','inspect','drive','suction-test','map','logout','collision-debug','vacuum-only'])
+    p.add_argument('mode', choices=['video','inspect','drive','suction-test','map','logout','collision-debug','vacuum-only','audio-settings','sound-volume'])
+    p.add_argument('--no-audio', action='store_true', help='Use original video-only WebRTC path')
     p.add_argument('--collision-debug', action='store_true', help='Capture selected-device messages during FPV drive')
     p.add_argument('--experimental-suction', action=argparse.BooleanOptionalAction, default=True, help='Stationary RC fan setting tests (enabled by default)')
     p.add_argument('--motion-mode', choices=MotionPolicy.MODES, default='rebase', help='RC scheduling: rebase (default; tested on Edge 2), short/legacy (diagnostics only)')
@@ -645,14 +711,26 @@ def parse_args(argv=None):
 
 async def main():
     args = parse_args()
+    if args.mode == 'audio-settings':
+        from audio_io import audio_setup
+        audio_setup()
+        return
     if args.mode == 'logout':
         clear_session()
         print('Local saved session removed (not a server-side logout).')
         return
     async with connect_robot(args.reauth, args.select_device) as robot:
-        if args.mode == 'video':
+        if args.mode == 'sound-volume':
+            print('General robot volume:', await robot.send('get_sound_volume'))
+            value = input('New general volume 0-100 (blank cancels; camera privacy notices may be unaffected): ').strip()
+            if value:
+                volume = int(value)
+                if not 0 <= volume <= 100: raise ValueError('Volume out of range')
+                print('Result:', await robot.send('change_sound_volume', [volume]))
+                print('Readback:', await robot.send('get_sound_volume'))
+        elif args.mode == 'video':
             async with managed_video(robot, args.reset_camera_pin):
-                await window()
+                await window(audio_enabled=not args.no_audio, audio_robot=robot)
         elif args.mode == 'vacuum-only':
             if await prepare_vacuum(robot) and args.detach_mops:
                 await guided_detach(robot)
@@ -666,11 +744,11 @@ async def main():
                     async with capture_robot(robot, 'drive') as trace:
                         trace.record('stage', name='managed_video_enter')
                         async with managed_video(robot, args.reset_camera_pin):
-                            trace.record('stage', name='managed_video_ready', motion_mode=args.motion_mode)
-                            await window(robot, live_map=args.live_map, experimental_suction=args.experimental_suction, motion_mode=args.motion_mode)
+                            trace.record('stage', name='managed_video_ready', motion_mode=args.motion_mode, audio_enabled=not args.no_audio)
+                            await window(robot, live_map=args.live_map, experimental_suction=args.experimental_suction, motion_mode=args.motion_mode, audio_enabled=not args.no_audio)
                 else:
                     async with managed_video(robot, args.reset_camera_pin):
-                        await window(robot, live_map=args.live_map, experimental_suction=args.experimental_suction, motion_mode=args.motion_mode)
+                        await window(robot, live_map=args.live_map, experimental_suction=args.experimental_suction, motion_mode=args.motion_mode, audio_enabled=not args.no_audio)
         elif args.mode == 'collision-debug':
             async with capture_robot(robot, 'stationary') as trace:
                 await stationary_probe(robot, trace)
@@ -704,7 +782,7 @@ def run_cli():
         details = exception_details(exc)
         if log: log.write(json.dumps(details) + '\n')
         msg = str(exc)
-        allowed = ('go2rtc HTTP ', 'go2rtc.exe not found', 'go2rtc exited', 'go2rtc started', 'Local port ', 'Unsupported Roborock MQTT', 'Missing camera authorization', 'Enter the existing camera', 'Camera already in use', 'Cannot read saved session', 'No V1 robot discovered')
+        allowed = ('go2rtc HTTP ', 'go2rtc.exe not found', 'go2rtc exited', 'go2rtc started', 'Local port ', 'Unsupported Roborock MQTT', 'Missing camera authorization', 'Enter the existing camera', 'Camera already in use', 'Cannot read saved session', 'No V1 robot discovered', 'Audio WebRTC')
         if isinstance(exc, RuntimeError) and msg.startswith(allowed):
             print(msg)
             if log: log.write(msg + '\n')

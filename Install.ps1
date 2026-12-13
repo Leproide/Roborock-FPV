@@ -94,7 +94,7 @@ try {
         } finally { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
     }
     Write-Host '[4/4] Verifying installed modules...'
-    & $Python -c 'import pygame, aiortc, aiohttp, numpy, roborock; from fpv import Robot; print("Imports OK")'
+    & $Python -c 'import pygame, aiortc, aiohttp, numpy, roborock, sounddevice; from fpv import Robot; print("Imports OK")'
     if ($LASTEXITCODE -ne 0) { throw 'Python import check failed.' }
     Write-Host 'Installation complete. Return to Start.bat and select a mode.' -ForegroundColor Green
     exit 0
