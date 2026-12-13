@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0 — dock emptying and default HUD
+- Triangle/Y stops immediately, requests docking at 3 seconds and queues one dustbin emptying at 6 seconds.
+- Fresh status confirmation before emptying, bounded wait, no automatic retry and explicit cancellation.
+- Default minimap overlay at the second size step (20%).
+
 ## 0.12.0 — experimental two-way audio
 - WebSocket WebRTC audio negotiation, playback and hold-to-talk; legacy video-only fallback.
 - Local device and volume settings, ordinary robot voice volume and optional conversation speaker volume.

@@ -1,5 +1,14 @@
 # Validation / Validazione
 
+## Current update: docking + emptying and default HUD
+
+- Reconstructed the previous source from the release and successive patches (including the installer filename fix).
+- `python -m unittest discover -v`: 132 tests passed in the Linux build environment, including fresh-status gating, one-shot dispatch, cancellation, timeout, hold timing and default map size.
+- Python compilation and patch applicability checked. No Windows/gamepad or physical dust collection test performed; firmware acceptance and status transitions require a supervised test.
+- The confirmed six-second request is kept only in the running client; exiting cancels any future unsent emptying command.
+
+## Historical packaging validation
+
 Build: full source distribution with the unified launcher menu. The core is based on the previously validated v0.11.1 application.
 
 ## Prior full release validation (application core)

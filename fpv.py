@@ -5,6 +5,7 @@ import faulthandler
 from pathlib import Path
 from version import VERSION
 from motion import MotionPolicy
+from dust_cycle import DustCycle, docked, EMPTYING
 import asyncio
 import contextlib
 import getpass
@@ -19,7 +20,7 @@ from collision_debug import capture_robot, stationary_probe, exception_details
 from collision_hud import draw_collision, rumble_contact
 from vacuum_mode import prepare as prepare_vacuum, guided_detach, vacuum_configured, read_status
 from controls import (HoldAction, DockHold, CollisionFeed, TouchInput, map_width, throttle, drive_axes,
-                      map_step, fan_target, FAN_NAMES, ButtonEdges, axis, controls_neutral, local_available, stop_policy)
+                      map_step, fan_target, FAN_NAMES, ButtonEdges, axis, controls_neutral, local_available, stop_policy, status_dict, MAP_STEPS)
 
 MAX_V = 0.12
 MAX_W = 0.6
@@ -273,8 +274,8 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
     panel = MapPanel()
     show_map = robot is not None
     fraction = .30
-    hud_fraction = .25
-    hud_map = False
+    hud_fraction = MAP_STEPS[1]
+    hud_map = True
     options_previous = True
     pad = None
     raw = None
@@ -295,6 +296,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
     fan_queue_until = 0.
     dock_hold, spot_hold = DockHold(3), HoldAction(3)
     auto_task = False
+    dust = DustCycle()
     dragging = False
     drive_mode = robot is not None and not map_only
     audio_up_previous = True
@@ -395,7 +397,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
             neutral = False
             fan_action = None
             now = time.monotonic()
-            dock = spot = dock_started = dock_pressed = False
+            dock = empty = spot = dock_started = dock_pressed = False
             if pad is not None:
                 arm = button(pg.CONTROLLER_BUTTON_RIGHTSHOULDER)
                 toggle = arm and not arm_previous
@@ -423,7 +425,7 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                 neutral = controls_neutral(x,trigger,reverse)
                 allow_dock = fresh and focused and not stop and not safety_stop and not fault
                 dock_pressed = button(pg.CONTROLLER_BUTTON_Y)
-                dock_started, dock = dock_hold.update(dock_pressed, now, allow_dock)
+                dock_started, dock, empty = dock_hold.update(dock_pressed, now, allow_dock)
                 # Triangle must stop even with a trigger pressed. Never arm or drive
                 # during its hold, and require a new R1 edge after release.
                 if dock_pressed:
@@ -459,7 +461,15 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                     motion.reset()
                 if cancel_auto:
                     try:
-                        await robot.send('app_stop')
+                        if dust.may_be_emptying:
+                            # Separate API: app_stop alone may not stop dock suction.
+                            try:
+                                await robot.send('app_stop_collect_dust', timeout=2)
+                            finally:
+                                await robot.send('app_stop')
+                        else:
+                            await robot.send('app_stop')
+                        dust.reset()
                         auto_task = False
                         action_note = 'Autonomous task stopped by operator'
                         if trace is not None: trace.record('auto_task_stop', reason='operator')
@@ -470,17 +480,26 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                     if trace is not None: trace.record('auto_task_preserved', reason='focus_or_controller')
                     action_note = 'Autonomous task continues (manual controls disabled)' 
                 if dock_started and not fault:
-                    action_note = 'Stopped. Hold Triangle/Y for 3s to dock'
+                    action_note = 'Stopped. Hold Triangle/Y 3s to dock / 6s to empty'
                     if trace is not None: trace.record('dock_hold_started')
                 if (dock or spot) and safe and not fault and video.fresh() and pg.key.get_focused() and pad.attached():
                     armed = False
                     was_moving = False
                     motion.reset()
                     try:
-                        await robot.autonomous('app_charge' if dock else 'app_spot')
+                        already_docked = False
+                        if dock:
+                            # Direct fresh check: the dock command is unnecessary when charging.
+                            try:
+                                data = status_dict(await robot.send('get_status', timeout=1.5))
+                                already_docked = docked(data) or data.get('state') == EMPTYING
+                            except Exception:
+                                pass
+                        if not already_docked:
+                            await robot.autonomous('app_charge' if dock else 'app_spot')
                         auto_task = True
                         if trace is not None and dock: trace.record('dock_hold_confirmed')
-                        action_note = 'Return to dock requested' if dock else 'Spot clean requested (autonomous)'
+                        action_note = ('Already at dock' if already_docked else 'Return to dock requested') if dock else 'Spot clean requested (autonomous)'
                     except Exception as exc:
                         fault = True
                         action_note = 'Autonomous request failed: '+type(exc).__name__
@@ -501,6 +520,19 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                             await robot.stop()
                 elif toggle and auto_task:
                     action_note = 'Circle to stop autonomous task before arming'
+                if empty and auto_task and safe and not fault and not robot.active and video.fresh() and pg.key.get_focused() and pad.attached():
+                    if dust.queue(time.monotonic()):
+                        collision.next = 0.
+                        action_note = dust.note
+                if dust.pending and not fault and auto_task and not robot.active:
+                    # Confirmed intent survives focus/video loss; no new intent is accepted then.
+                    if dust.observe(time.monotonic(), collision.current_data(), collision.data_started, collision.data_at):
+                        try:
+                            await robot.send('app_start_collect_dust', timeout=3)
+                        except Exception as exc:
+                            dust.fail('EMPTY: request unconfirmed: '+type(exc).__name__+'; check app')
+                        collision.next = 0.
+                    action_note = dust.note
                 move = None
                 if armed and robot.active and safe and not dock_pressed and video.fresh() and pg.key.get_focused() and pad.attached():
                     move = motion.plan(time.monotonic(), v, w)
@@ -585,9 +617,9 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
                 diagnostic=trace is not None and not trace.full and not trace.error
                 # During marked bumper tests defer new map requests; let an existing one finish.
                 testing=diagnostic and trace.marker in ('left','center','right')
-                collision.tick(allowed=(armed or show_map or diagnostic) and not feed.busy,
-                               armed=armed, local=local, diagnostic=diagnostic)
-                if show_map: feed.tick(allowed=map_allowed and not collision.busy and not testing and fan_queued is None, force=force_map)
+                collision.tick(allowed=(armed or show_map or diagnostic or dust.pending) and not feed.busy,
+                               armed=armed, local=local, diagnostic=diagnostic, priority=dust.pending)
+                if show_map: feed.tick(allowed=map_allowed and not collision.busy and not testing and fan_queued is None and dust.phase not in ('requested','running'), force=force_map and dust.phase not in ('requested','running'))
                 if drive_mode and was_armed != armed and trace is not None:
                     trace.record('arm_state', armed=armed)
             if drive_mode and armed:
@@ -624,14 +656,15 @@ async def window(robot=None, map_only=False, live_map=False, experimental_suctio
             elif drive_mode:
                 progress = max(dock_hold.progress(now),spot_hold.progress(now))
                 lines=[f'VIDEO: {"LIVE" if fresh else "STALE"} | PAD: {"OK" if pad else "not found"} | {note}',
-                       f'R1 toggle | Circle/Space stop | Triangle stop/3s dock | X 3s spot | R2 {throttle_value:.0%} L2 {reverse_value:.0%} | req {v:+.2f} sent {motion.last[0]:+.2f}',
+                       f'R1 toggle | Circle/Space stop | Y/Triangle stop/3s dock/6s empty | X 3s spot | R2 {throttle_value:.0%} L2 {reverse_value:.0%} | req {v:+.2f} sent {motion.last[0]:+.2f}',
                        f'Touchpad/Share/M map | Options/Tab HUD | D-pad L/R or +/- {hud_fraction if hud_map else fraction:.0%} | F8 learn | ESC exit',
                        f'L3/R3 fan +/- | D-pad down boost | {fan_note}',
-                       (f'Hold {progress:.0%} | ' if progress else '')+('Speed change: neutral gap | ' if time.monotonic()<motion.hold_until else '')+(action_note or collision.status())]
+                       ((dock_hold.prompt(now)+' | ') if dock_hold.prompt(now) else (f'Hold {progress:.0%} | ' if progress else ''))+('Speed change: neutral gap | ' if time.monotonic()<motion.hold_until else '')+(action_note or collision.status())]
                 if trace is not None:
                     cadence=collision.last_interval or 0
                     state='FULL' if trace.full else 'ERROR' if trace.error else 'ON'
                     lines[-1] = f'TRACE {state}: {trace.marker} | 0/1/2/3/4 markers | {cadence:g}s {"LAN available" if local else "cloud"} | {trace.messages} msg'
+                    if dock_hold.prompt(now): lines[-1] += ' | '+dock_hold.prompt(now)
                     if action_note: lines[-1] += ' | '+action_note
                     if testing and feed.busy: lines[-1] += ' | waiting map'
                     elif collision.error: lines[-1] += ' | '+collision.error

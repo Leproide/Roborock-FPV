@@ -86,7 +86,7 @@ Tutte le modalità sono disponibili da `Start.bat`. Quando chiudi una modalità,
 | Retromarcia | L2 | LT |
 | Sterza / ruota sul posto | Analogico sinistro ↔ | Analogico sinistro ↔ |
 | Stop | Cerchio | B |
-| Stop immediato / ritorno alla base (3 s) | Triangolo | Y |
+| Stop / base (3 s) / base + svuotamento (6 s) | Triangolo | Y |
 | Pulizia localizzata (3 s) | X | A |
 | Mostra / nascondi mappa | Touchpad / SHARE o Create | View / Back |
 | Mappa HUD / affiancata | OPTIONS | Menu / Start |
@@ -101,7 +101,7 @@ Tutte le modalità sono disponibili da `Start.bat`. Quando chiudi una modalità,
 
 Rilasciando i grilletti e centrando l'analogico, il robot si ferma senza disarmarsi. Con entrambi i grilletti rilasciati puoi ruotare sul posto. Premendoli contemporaneamente il movimento si ferma. La velocità è limitata a 0,12 m/s. La perdita del focus, del controller o del video disarma la guida manuale, ma non interrompe intenzionalmente il ritorno alla base o la pulizia localizzata autonoma. Cerchio / B o Spazio arrestano esplicitamente le attività avviate dal client.
 
-Triangolo / Y arresta subito la guida manuale e disarma RC; tienilo premuto per tre secondi per richiedere il ritorno alla base. Rilasciandolo prima, il robot rimane fermo. La correzione dell’acceleratore predefinita è stata provata sul Qrevo Edge 2; le modalità di movimento alternative sono solo diagnostiche.
+Triangolo / Y arresta subito la guida manuale e disarma RC; tienilo premuto per 3 secondi per richiedere il ritorno alla base oppure continua a premere lo stesso tasto per 6 secondi per aggiungere uno svuotamento del contenitore. Rilasciandolo prima dei 3 secondi il robot rimane fermo; tra 3 e 6 secondi viene richiesto solo il rientro. Il client deve rimanere aperto fino all’invio del comando di svuotamento, che richiede uno stato aggiornato di docking e può essere rifiutato dal firmware. Cerchio/B o Spazio annulla lo svuotamento in attesa e richiede lo stop. Un ciclo automatico già in corso non viene duplicato. La correzione dell’acceleratore predefinita è stata provata sul Qrevo Edge 2; le modalità di movimento alternative sono solo diagnostiche.
 
 Tastiera: `M` mostra/nascondi mappa, `Tab` cambia layout, `+` / `-` dimensione, `F5` aggiorna, `Spazio` stop, `Esc` chiudi. Se il touchpad non viene riconosciuto, usa SHARE/Create, View/Back oppure M. Premi F8 e poi il touchpad per apprendere il pulsante, se il driver lo espone. Il divisore della mappa affiancata è anche trascinabile con il mouse.
 
@@ -117,7 +117,7 @@ La voce 18 configura i dispositivi, il volume PC e facoltativamente il volume co
 |---|---|
 | ![Mockup mappa affiancata](docs/mockups/02-fpv-side.png) | ![Mockup collisione](docs/mockups/03-collision.png) |
 
-Le immagini sono mockup illustrativi, non screenshot reali. HUD e mappa affiancata sono ridimensionabili indipendentemente dal 15% al 55%, a intervalli del 5%. La mappa si aggiorna indicativamente ogni cinque secondi durante le attività; il polling periodico viene sospeso alla base o quando è nascosta. Disponibilità e frequenza effettiva dipendono dal firmware e dalla rete. Collisioni molto rapide possono sfuggire al polling.
+Le immagini sono mockup illustrativi, non screenshot reali. La guida si avvia con la minimappa HUD al 20% (secondo livello). HUD e mappa affiancata sono ridimensionabili indipendentemente dal 15% al 55%, a intervalli del 5%. La mappa si aggiorna indicativamente ogni cinque secondi durante le attività; il polling periodico viene sospeso alla base o quando è nascosta. Disponibilità e frequenza effettiva dipendono dal firmware e dalla rete. Collisioni molto rapide possono sfuggire al polling.
 
 ## Sola aspirazione e sgancio mop
 

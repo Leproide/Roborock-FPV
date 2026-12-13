@@ -9,46 +9,48 @@ from fpv import Robot, parse_args
 class DockHoldTests(unittest.TestCase):
     def ready(self):
         hold = DockHold(3)
-        self.assertEqual(hold.update(False, 0), (False, False))
+        self.assertEqual(hold.update(False, 0), (False, False, False))
         return hold
 
     def test_requires_initial_release(self):
         hold = DockHold(3)
-        self.assertEqual(hold.update(True, 0), (False, False))
-        self.assertEqual(hold.update(True, 5), (False, False))
+        self.assertEqual(hold.update(True, 0), (False, False, False))
+        self.assertEqual(hold.update(True, 5), (False, False, False))
         hold.update(False, 6)
-        self.assertEqual(hold.update(True, 7), (True, False))
+        self.assertEqual(hold.update(True, 7), (True, False, False))
 
     def test_stop_now_then_dock_once(self):
         hold = self.ready()
-        self.assertEqual(hold.update(True, 1), (True, False))
-        self.assertEqual(hold.update(True, 3.99), (False, False))
-        self.assertEqual(hold.update(True, 4), (False, True))
-        self.assertEqual(hold.update(True, 9), (False, False))
+        self.assertEqual(hold.update(True, 1), (True, False, False))
+        self.assertEqual(hold.update(True, 3.99), (False, False, False))
+        self.assertEqual(hold.update(True, 4), (False, True, False))
+        self.assertEqual(hold.update(True, 6.99), (False, False, False))
+        self.assertEqual(hold.update(True, 7), (False, False, True))
+        self.assertEqual(hold.update(True, 9), (False, False, False))
 
     def test_early_release_stops_without_docking(self):
         hold = self.ready()
-        self.assertEqual(hold.update(True, 1), (True, False))
-        self.assertEqual(hold.update(False, 2), (False, False))
-        self.assertEqual(hold.update(False, 7), (False, False))
-        self.assertEqual(hold.update(True, 8), (True, False))
-        self.assertEqual(hold.update(True, 10.99), (False, False))
-        self.assertEqual(hold.update(True, 11), (False, True))
+        self.assertEqual(hold.update(True, 1), (True, False, False))
+        self.assertEqual(hold.update(False, 2), (False, False, False))
+        self.assertEqual(hold.update(False, 7), (False, False, False))
+        self.assertEqual(hold.update(True, 8), (True, False, False))
+        self.assertEqual(hold.update(True, 10.99), (False, False, False))
+        self.assertEqual(hold.update(True, 11), (False, True, False))
 
     def test_safety_loss_or_circle_requires_release(self):
         hold = self.ready()
         hold.update(True, 1)
-        self.assertEqual(hold.update(True, 2, False), (False, False))
-        self.assertEqual(hold.update(True, 5, True), (False, False))
-        self.assertEqual(hold.update(False, 6), (False, False))
-        self.assertEqual(hold.update(True, 7), (True, False))
-        self.assertEqual(hold.update(True, 10), (False, True))
+        self.assertEqual(hold.update(True, 2, False), (False, False, False))
+        self.assertEqual(hold.update(True, 5, True), (False, False, False))
+        self.assertEqual(hold.update(False, 6), (False, False, False))
+        self.assertEqual(hold.update(True, 7), (True, False, False))
+        self.assertEqual(hold.update(True, 10), (False, True, False))
 
     def test_disconnect_reset(self):
         hold = self.ready()
         hold.update(True, 1)
         hold.reset()
-        self.assertEqual(hold.update(True, 10), (False, False))
+        self.assertEqual(hold.update(True, 10), (False, False, False))
 
     def test_stop_policy_dock_press_and_focus(self):
         self.assertEqual(stop_policy(True, True, False, False), (True, False))

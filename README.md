@@ -86,7 +86,7 @@ All modes are available from `Start.bat`. Close a mode and press Enter to return
 | Reverse | L2 | LT |
 | Steer / turn in place | Left stick ↔ | Left stick ↔ |
 | Stop | Circle | B |
-| Stop immediately / return to dock (hold 3 s) | Triangle | Y |
+| Stop / dock (3 s) / dock + empty (6 s) | Triangle | Y |
 | Spot cleaning (hold 3 s) | Cross (X) | A |
 | Show / hide map | Touchpad / SHARE or Create | View / Back |
 | HUD / side map | OPTIONS | Menu / Start |
@@ -101,7 +101,7 @@ All modes are available from `Start.bat`. Close a mode and press Enter to return
 
 Release the triggers and center the stick to stop without disarming. With both triggers released, the stick rotates the robot in place. Pressing both triggers together stops movement. Driving speed is capped at 0.12 m/s. Loss of focus, controller or video disarms manual driving, but does not intentionally cancel an autonomous return to dock or spot clean. Circle / B or Space stops a client-started task explicitly.
 
-Triangle / Y stops manual driving immediately and disarms RC; keep it pressed for three seconds to request docking. Releasing early leaves the robot stopped. The default throttle correction was tested on the Qrevo Edge 2; alternative motion modes are for diagnostics only.
+Triangle / Y stops manual driving immediately and disarms RC; hold for 3 seconds to request docking, or keep holding the same button for 6 seconds to request docking plus one dustbin emptying. Releasing before 3 seconds leaves the robot stopped; releasing between 3 and 6 seconds leaves only docking active. The client must remain open until the emptying request is sent. Emptying requires fresh docked status and may be refused by the firmware; Circle/B or Space cancels pending emptying and requests a stop. A running automatic emptying cycle is not duplicated. The default throttle correction was tested on the Qrevo Edge 2; alternative motion modes are for diagnostics only.
 
 Keyboard shortcuts: `M` toggle map, `Tab` switch map layout, `+` / `-` resize, `F5` refresh map, `Space` stop, `Esc` exit. If your touchpad click is not recognized, use SHARE/Create, View/Back or M instead. Press F8 and click the touchpad to learn a raw button when the driver exposes it. The side map divider can also be dragged with the mouse.
 
@@ -117,7 +117,7 @@ Option 18 configures audio devices, PC playback volume and optional robot conver
 |---|---|
 | ![Side map mockup](docs/mockups/02-fpv-side.png) | ![Collision mockup](docs/mockups/03-collision.png) |
 
-All images are illustrative mockups, not actual screenshots. HUD and side map sizes are independently adjustable from 15% to 55% in 5% steps. The map refreshes roughly every five seconds when active and suspends periodic map requests at the dock or when hidden. The robot's firmware and network determine actual map availability and update frequency. Rapid collisions may be missed by polling.
+All images are illustrative mockups, not actual screenshots. The driving view starts with the HUD minimap at 20% (second size step). HUD and side map sizes are independently adjustable from 15% to 55% in 5% steps. The map refreshes roughly every five seconds when active and suspends periodic map requests at the dock or when hidden. The robot's firmware and network determine actual map availability and update frequency. Rapid collisions may be missed by polling.
 
 ## Vacuum-only and mop detachment
 

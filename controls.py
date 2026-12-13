@@ -34,11 +34,40 @@ class HoldAction:
 
 
 class DockHold(HoldAction):
-    """Stop on the leading edge, dock only after a continuous allowed hold."""
+    """Leading edge stop, one dock at 3s, one empty upgrade at 6s."""
+    def reset(self):
+        super().reset()
+        self.docked = self.emptied = False
+
     def update(self, pressed, now, allowed=True):
-        started = bool(pressed and allowed and not self.latched and self.start is None)
-        confirmed = super().update(pressed, now, allowed)
-        return started, confirmed
+        if not pressed:
+            self.reset()
+            self.latched = False
+            return False, False, False
+        if not allowed:
+            self.reset()
+            return False, False, False
+        if self.latched:
+            return False, False, False
+        started = self.start is None
+        if started:
+            self.start = now
+        elapsed = now-self.start
+        dock = elapsed >= self.seconds and not self.docked
+        empty = elapsed >= self.seconds*2 and not self.emptied
+        self.docked |= dock
+        self.emptied |= empty
+        return started, dock, empty
+
+    def progress(self, now):
+        return 0 if self.start is None else min(1,(now-self.start)/(2*self.seconds))
+
+    def prompt(self, now):
+        if self.start is None: return ''
+        elapsed = now-self.start
+        if self.emptied: return '6s hold reached'
+        if self.docked: return f'3s hold reached | keep holding {max(0,self.seconds*2-elapsed):.1f}s to empty'
+        return f'Stopped | hold {max(0,self.seconds-elapsed):.1f}s to dock / {max(0,self.seconds*2-elapsed):.1f}s to empty'
 
 
 class TouchInput:
@@ -98,17 +127,17 @@ class CollisionFeed:
         self.robot=robot; self.task=None; self.next=0; self.last=None
         self.until=0; self.label=''; self.raw=None; self.error=None
         self.avoid=None
-        self.data=None; self.data_at=None; self.failures=0; self.last_interval=None
+        self.data=None; self.data_at=None; self.data_started=None; self.failures=0; self.last_interval=None
         self.completed=None; self.poll_mode=None
         self.contacts=set(); self.hit_at={}; self.new_hits=set()
         self.obstacle_until=0.; self.unknown_until=0.
     @property
     def busy(self):
         return self.task is not None and not self.task.done()
-    def tick(self, allowed=True, armed=True, local=False, diagnostic=False):
+    def tick(self, allowed=True, armed=True, local=False, diagnostic=False, priority=False):
         from map_view import map_activity
         activity=map_activity(self.current_data(),armed)
-        interval=status_interval(activity,armed,local,diagnostic)
+        interval=2. if priority and local else 3. if priority else status_interval(activity,armed,local,diagnostic)
         now=time.monotonic()
         mode=(armed,local,diagnostic,interval)
         if mode != self.poll_mode:
@@ -131,9 +160,10 @@ class CollisionFeed:
         return self.data
     async def refresh(self, armed=True, interval=1):
         try:
+            started=time.monotonic()
             data=status_dict(await self.robot.send('get_status',timeout=1 if armed else 3))
             if not data or 'state' not in data: raise ValueError('No robot status')
-            self.data=data; self.data_at=time.monotonic()
+            self.data=data; self.data_at=time.monotonic(); self.data_started=started
             if armed: self.ingest(data,self.data_at)
             self.error=None; self.failures=0
         except asyncio.CancelledError: raise
